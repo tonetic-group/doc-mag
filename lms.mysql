@@ -1,0 +1,342 @@
+DELETE FROM dbinfo WHERE keytype = 'dbversion_LMSWarehousePlugin';
+
+DROP TABLE IF EXISTS wh_measures;
+DROP TABLE IF EXISTS wh_prefixes;
+DROP TABLE IF EXISTS wh_products_groups;
+DROP TABLE IF EXISTS wh_producers;
+DROP TABLE IF EXISTS wh_products;
+DROP TABLE IF EXISTS wh_products_items;
+DROP TABLE IF EXISTS wh_products_items_macs;
+DROP TABLE IF EXISTS wh_prices;
+DROP TABLE IF EXISTS wh_products_prices;
+DROP TABLE IF EXISTS wh_warehouses;
+DROP TABLE IF EXISTS wh_documents;
+DROP TABLE IF EXISTS wh_products_transactions;
+DROP TABLE IF EXISTS wh_products_items_transactions;
+DROP TABLE IF EXISTS wh_warehouse_rights;
+DROP TABLE IF EXISTS wh_iw_products_transactions;
+DROP TABLE IF EXISTS wh_iw_products_items_transactions;
+
+# ---------------------------------------------------
+# Structure of table "wh_measures"
+# ---------------------------------------------------
+CREATE TABLE wh_measures (
+	id                     int(11)      NOT NULL AUTO_INCREMENT,
+	name                   varchar(100) NOT NULL,
+	description            text         DEFAULT NULL,
+	PRIMARY KEY (id),
+	UNIQUE (name)
+) ENGINE=InnoDB;
+
+INSERT INTO wh_measures(name, description) VALUES ('szt.', 'Sztuka');
+
+# ---------------------------------------------------
+# Structure of table "wh_prefixes"
+# ---------------------------------------------------
+CREATE TABLE wh_prefixes (
+    id                     int(11)      NOT NULL AUTO_INCREMENT,
+    prefix                 varchar(100) NOT NULL,
+    description            text         DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (prefix)
+) ENGINE=InnoDB;
+
+# ---------------------------------------------------
+# Structure of table "wh_products_groups"
+# ---------------------------------------------------
+CREATE TABLE wh_products_groups (
+	id                     int(11)      NOT NULL AUTO_INCREMENT,
+	name                   varchar(100) NOT NULL,
+	description            text         DEFAULT NULL,
+	PRIMARY KEY (id),
+	UNIQUE (name)
+) ENGINE=InnoDB;
+
+INSERT INTO wh_products_groups(name, description) VALUES ('Sieciowe', 'Urządzenia sieciowe');
+# ---------------------------------------------------
+# Structure of table "wh_producers"
+# ---------------------------------------------------
+CREATE TABLE wh_producers (
+	id                     int(11)      NOT NULL AUTO_INCREMENT,
+	name                   varchar(100) NOT NULL,
+	description            text         DEFAULT NULL,
+	netdeviceproducer_id   int(11)      DEFAULT NULL,
+	PRIMARY KEY (id),
+	FOREIGN KEY (netdeviceproducer_id) REFERENCES netdeviceproducers (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	UNIQUE (name)
+);
+# ---------------------------------------------------
+# Structure of table "wh_products"
+# ---------------------------------------------------
+CREATE TABLE wh_products (
+	id                     int(11)      NOT NULL AUTO_INCREMENT,
+	symbol                 varchar(100) NOT NULL,
+# symbol = name from netdevicesmodels if connected to netdevice
+	name                   varchar(255) NOT NULL,
+# name = name from netdevicesmodels if connected to netdevice
+	type                   tinyint(1)   NOT NULL DEFAULT '1',
+# type = type = 1 for product, 2 for service
+	description            text         DEFAULT NULL,
+	netdevicemodel_id      int(11)      DEFAULT NULL,
+	producer_id            int(11)      DEFAULT NULL,
+	tax_id                 int(11)      NOT NULL,
+	measure_id             int(11)      NOT NULL,
+	group_id               int(11)      DEFAULT NULL,
+	prefix_id              int(11)      DEFAULT NULL,
+	pkwiu                  varchar(100) DEFAULT NULL,
+	sww                    varchar(100) DEFAULT NULL,
+    taxcategory            smallint     NOT NULL DEFAULT '0',
+    guaranteeperiod        smallint     NOT NULL DEFAULT '0',
+    barcode                varchar(13)  DEFAULT NULL,
+    PRIMARY KEY (id),
+	FOREIGN KEY (netdevicemodel_id) REFERENCES netdevicemodels (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (producer_id) REFERENCES wh_producers (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (tax_id) REFERENCES taxes (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (measure_id) REFERENCES wh_measures (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (group_id) REFERENCES wh_products_groups (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (prefix_id) REFERENCES wh_prefixes (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    UNIQUE KEY wh_products_barcode_ukey (barcode),
+    UNIQUE (symbol),
+	UNIQUE (name)
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_products_items"
+# ---------------------------------------------------
+CREATE TABLE wh_products_items (
+	id                     int(11)      NOT NULL AUTO_INCREMENT,
+	item_name              varchar(100) NOT NULL,
+	product_id             int(11)      NOT NULL,
+	netdev_id              int(11)      DEFAULT NULL,
+# netdev_id only for connected netdevices
+	sn                     varchar(100) NOT NULL,
+# sn is duplicated from netdevices if connected to netdevices
+    multipack_code         varchar(100) DEFAULT NULL,
+    description            text         DEFAULT NULL,
+    PRIMARY KEY (id),
+	FOREIGN KEY (product_id) REFERENCES wh_products (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (netdev_id) REFERENCES netdevices (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	UNIQUE (sn)
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table wh_products_items_macs
+# ---------------------------------------------------
+-- noinspection SqlType
+
+CREATE TABLE wh_products_items_macs (
+    id              int(11) NOT NULL auto_increment,
+    product_item_id int(11) NOT NULL,
+    netdev_mac_id   int(11) DEFAULT NULL,
+    label           varchar(30) NOT NULL,
+    mac             varchar(17) NOT NULL,
+    main            tinyint DEFAULT '0' NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT wh_products_items_macs_product_item_id_fkey
+       FOREIGN KEY (product_item_id) REFERENCES wh_products_items (id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT wh_products_items_macs_netdev_mac_id_fkey
+        FOREIGN KEY (netdev_mac_id) REFERENCES netdevicemacs (id) ON DELETE CASCADE ON UPDATE CASCADE,
+    UNIQUE KEY wh_products_items_macs_mac_ukey (mac),
+    UNIQUE KEY wh_products_items_macs_product_item_id_label_ukey (product_item_id, label),
+    INDEX wh_products_items_macs_product_item_id_idx (product_item_id),
+    INDEX wh_products_items_macs_netdev_mac_id_idx (netdev_mac_id),
+    INDEX wh_products_items_macs_label_idx (label)
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_prices"
+# ---------------------------------------------------
+CREATE TABLE wh_prices (
+	id                     int(11)      NOT NULL AUTO_INCREMENT,
+	name                   varchar(100) NOT NULL,
+	description            text         DEFAULT NULL,
+	PRIMARY KEY (id),
+	UNIQUE (name)
+) ENGINE=InnoDB;
+
+INSERT INTO wh_prices(name, description) VALUES ('Detaliczna', 'Cena sprzedaży Detaliczna');
+# ---------------------------------------------------
+# Structure of table "wh_products_prices"
+# ---------------------------------------------------
+CREATE TABLE wh_products_prices (
+	id                     int(11)       NOT NULL AUTO_INCREMENT,
+	product_id             int(11)       NOT NULL,
+	price_id               int(11)       NOT NULL,
+	net_price              decimal(21,2) NOT NULL,
+	gross_price            decimal(21,2) NOT NULL,
+	is_default             tinyint(1)    NOT NULL DEFAULT '0',
+# default = 1 -> default sale price
+	PRIMARY KEY (id),
+	FOREIGN KEY (product_id) REFERENCES wh_products (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (price_id) REFERENCES wh_prices (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	UNIQUE (product_id, price_id)
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_warehouses"
+# ---------------------------------------------------
+CREATE TABLE wh_warehouses (
+	id                     int(11)      NOT NULL AUTO_INCREMENT,
+	symbol                 varchar(100) NOT NULL,
+	name                   varchar(100) NOT NULL,
+	description            text         DEFAULT NULL,
+	forsales               tinyint(1)   NOT NULL DEFAULT '0',
+# forsales = 1->warehouse for sale, 0->not for sales
+	main                   tinyint(1)   NOT NULL DEFAULT '0',
+# main = 1->main warehouse
+# main can be for sales or not
+    virtual                tinyint(1)   NOT NULL DEFAULT '0',
+# virtual = 1->virtual warehouse
+	division_id            int(11)      NOT NULL,
+	PRIMARY KEY (id),
+	FOREIGN KEY (division_id) REFERENCES divisions (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	UNIQUE (symbol),
+	UNIQUE (name)
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_documents"
+# ---------------------------------------------------
+CREATE TABLE wh_documents (
+	id                     int(11)      NOT NULL AUTO_INCREMENT,
+	document_id            int(11)      NOT NULL,
+	warehouse_id           int(11)      NOT NULL,
+	towarehouse_id         int(11)      DEFAULT NULL,
+	wdreference            int(11)      DEFAULT NULL,
+	fdreference            int(11)      DEFAULT NULL,
+	pdreference            int(11)      DEFAULT NULL,
+	recipt_date            int(11) 	    DEFAULT NULL,
+	spec_number            varchar(100) DEFAULT NULL,
+	spec_date              int(11)      DEFAULT NULL,
+	iw_filled              tinyint(1)   DEFAULT NULL,
+	iw_zerostates          tinyint(1)   DEFAULT NULL,
+	PRIMARY KEY (id),
+	FOREIGN KEY (document_id) REFERENCES documents (id) ON DELETE CASCADE ON UPDATE CASCADE,
+	FOREIGN KEY (warehouse_id) REFERENCES wh_warehouses (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (towarehouse_id) REFERENCES wh_warehouses (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+# wdreference to warehouse documents
+	FOREIGN KEY (wdreference) REFERENCES documents (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+# fdreference to finance documents
+	FOREIGN KEY (fdreference) REFERENCES documents (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+# pdreference to protocol documents
+    CONSTRAINT wh_documents_pdreference_fkey
+        FOREIGN KEY (pdreference) REFERENCES documents (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_products_transactions"
+# ---------------------------------------------------
+-- noinspection SqlType
+
+CREATE TABLE wh_products_transactions (
+	id                     int(11)       NOT NULL AUTO_INCREMENT,
+	warehouse_id           int(11)       NOT NULL,
+	document_id            int(11)       NOT NULL,
+	product_id             int(11)       NOT NULL,
+	transdate              int(11)       NOT NULL,
+# transdate -- data transakcji pochodzi z daty zatwierdzenia dokumntu
+	in_unit_value          decimal(31,12) NOT NULL,
+	in_units               decimal(21,6) NOT NULL,
+	in_total_value         decimal(21,2) NOT NULL,
+	out_unit_value         decimal(31,12) NOT NULL,
+	out_units              decimal(21,6) NOT NULL,
+	out_total_value        decimal(21,2) NOT NULL,
+	balance_units          decimal(21,6) NOT NULL,
+	balance_total_value    decimal(21,2) NOT NULL,
+	remained_units         decimal(21,6) DEFAULT NULL,
+	trans_conflict         tinyint(1)    DEFAULT '0',
+# trans_conflict -- 0=no conflict, 1=conflict
+	trans_reference        int(11)       DEFAULT NULL,
+    sale_unit_value        decimal(21,2) DEFAULT '0',
+    sale_total_value       decimal(21,2) DEFAULT '0',
+    approved               tinyint(1)    DEFAULT '0',
+# approved -- 0=not approved, 1=approved
+    PRIMARY KEY (id),
+    INDEX wh_products_transactions_transdate_idx (transdate),
+    INDEX wh_products_transactions_product_id_idx (product_id),
+    INDEX wh_products_transactions_warehouse_id_idx (warehouse_id),
+    INDEX wh_products_transactions_document_id_idx (document_id),
+    FOREIGN KEY (warehouse_id) REFERENCES wh_warehouses (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (document_id) REFERENCES documents (id) ON DELETE CASCADE ON UPDATE CASCADE,
+	FOREIGN KEY (product_id) REFERENCES wh_products (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	FOREIGN KEY (trans_reference) REFERENCES wh_products_transactions (id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_products_items_transactions"
+#----------------------------------------------------
+CREATE TABLE wh_products_items_transactions (
+	id                     int(11)     NOT NULL AUTO_INCREMENT,
+	product_trans_id       int(11)     NOT NULL,
+	product_item_id        int(11)     NOT NULL,
+	transdate              int(11)     NOT NULL,
+# transdate	-- transaction date coms from date of document approvemnt
+	balance_units          tinyint(1)  NOT NULL,
+	trans_conflict         tinyint(1)  DEFAULT '0',
+# trans_conflict -- 0=no conflict, 1=conflict
+	approved               tinyint(1)  DEFAULT '0',
+# approved -- 0=not approved, 1=approved
+	PRIMARY KEY (id),
+    INDEX wh_products_items_transactions_product_item_id_idx (product_item_id),
+    FOREIGN KEY (product_trans_id) REFERENCES wh_products_transactions (id) ON DELETE CASCADE ON UPDATE CASCADE,
+	FOREIGN KEY (product_item_id) REFERENCES wh_products_items (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+	UNIQUE (product_trans_id, product_item_id)
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_warehouse_rights"
+# ---------------------------------------------------
+CREATE TABLE wh_warehouse_rights (
+	id                     int(11)  NOT NULL AUTO_INCREMENT,
+	user_id                int(11)  NOT NULL,
+	warehouse_id           int(11)  NOT NULL,
+	rights  			   int(11)  NOT NULL DEFAULT '0',
+	PRIMARY KEY (id),
+	FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE,
+	FOREIGN KEY (warehouse_id) REFERENCES wh_warehouses (id) ON DELETE CASCADE ON UPDATE CASCADE,
+	UNIQUE (user_id, warehouse_id)
+) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_iw_products_transactions"
+# ---------------------------------------------------
+CREATE TABLE wh_iw_products_transactions (
+    id                     int(11)       NOT NULL AUTO_INCREMENT,
+    warehouse_id           int(11)       NOT NULL,
+    document_id            int(11)       NOT NULL,
+    product_id             int(11)       NOT NULL,
+    current_units          decimal(21,6) DEFAULT NULL,
+    sheet_units            decimal(21,6) DEFAULT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY (warehouse_id) REFERENCES wh_warehouses (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (document_id) REFERENCES documents (id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES wh_products (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    UNIQUE (warehouse_id, document_id, product_id)
+    ) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Structure of table "wh_iw_products_items_transactions"
+#----------------------------------------------------
+CREATE TABLE wh_iw_products_items_transactions (
+    id                     int(11)     NOT NULL AUTO_INCREMENT,
+    iw_product_trans_id    int(11)     NOT NULL,
+    product_item_id        int(11)     NOT NULL,
+    current_units          tinyint(1)  DEFAULT NULL,
+    sheet_units            tinyint(1)  DEFAULT NULL,
+	PRIMARY KEY (id),
+    FOREIGN KEY (iw_product_trans_id) REFERENCES wh_iw_products_transactions (id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (product_item_id) REFERENCES wh_products_items (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    UNIQUE (iw_product_trans_id, product_item_id)
+    ) ENGINE=InnoDB;
+# ---------------------------------------------------
+# Set configuration
+# ---------------------------------------------------
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','netdevicelist_pagelimit','100','Limit wyświetlanych rekordów na jednej stronie listy urządzeń sieciowych.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','modellist_pagelimit','100','Limit wyświetlanych rekordów na jednej stronie listy modeli.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','default_taxrate','23.00','Domyślna wartość podatku',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','default_measure','szt.','Domyślna wartość jednostki miary.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','grouplist_pagelimit','10','Limit wyświetlanych rekordów na jednej stronie listy grup.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','measurelist_pagelimit','10','Limit wyświetlanych rekordów na jednej stronie listy jednostek miar.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','pricelist_pagelimit','10','Limit wyświetlanych rekordów na jednej stronie listy rodzajów cen.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','producerlist_pagelimit','10','Limit wyświetlanych rekordów na jednej stronie listy producentów.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','productitemlist_pagelimit','100','Limit wyświetlanych rekordów na jednej stronie listy egzemplarzy produktu.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','productlist_pagelimit','100','Limit wyświetlanych rekordów na jednej stronie listy produktów.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','documentlist_pagelimit','100','Limit wyświetlanych rekordów na jednej stronie listy dokumentów.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','warehouselist_pagelimit','100','Limit wyświetlanych rekordów na jednej stronie listy magazynów.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','template_file','whdocumentprint.html','Plik szablonu wydruków dokumentów.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','default_printpage','original,copy','Lista oddzielonych przecinkiem nazw stron wydruku dokumentu. Można użyć ciągi "original", "copy". Domyślnie: "original,copy".',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','hide_ssn','true','Pokazywanie numeru pesel klienta na wydrukach dokumentów.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','prefixlist_pagelimit','10','Limit wyświetlanych rekordów na jednej stronie listy prefiksów.',0);
+INSERT INTO uiconfig (section, var, value, description, disabled) VALUES ('warehouse','servicelist_pagelimit','100','Limit wyświetlanych rekordów na jednej stronie listy usług.',0);
+
+INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSWarehousePlugin', '2023011500');
